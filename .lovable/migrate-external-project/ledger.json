@@ -1,0 +1,30 @@
+[
+  {
+    "capability": "code",
+    "source": "github Marcelo1233/jogo-fiel (same Lovable TanStack Start template)",
+    "outcome": "migrate",
+    "status": "verified",
+    "next_action": "none"
+  },
+  {
+    "capability": "image assets",
+    "source": "10 .asset.json pointers owned by source project 2890c246",
+    "outcome": "re-upload bytes to this project's asset storage",
+    "status": "verified",
+    "next_action": "none"
+  },
+  {
+    "capability": "schema/records/auth/storage/providers/endpoints/schedules/secrets",
+    "source": "none detected",
+    "outcome": "not applicable",
+    "status": "verified",
+    "next_action": "none"
+  },
+  {
+    "capability": "verification",
+    "source": "tests + browser",
+    "outcome": "verify",
+    "status": "verified",
+    "next_action": "none"
+  }
+]

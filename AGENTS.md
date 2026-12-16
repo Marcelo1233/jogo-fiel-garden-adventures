@@ -28,3 +28,11 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Game
+- The game scene is one 16:9 stage sized with container query units (cqw) so the HUD stays aligned with the background art at any screen size.
+- Walkable areas and the game clock live in src/components/game/world.ts as plain functions so they stay testable (src/test/world.test.ts).
+- Frame selection and cat follow spacing live in game/animation.ts as pure tested functions; AnimatedSprite renders aligned four-column atlases to avoid whole-image bobbing.
+- Swing reachability and walking speed belong to world.ts; swing frame timing is pure logic in swing.ts so the yellow hand and interaction share one reach check.
+- Mailbox reachability lives in world.ts and is shared by the hand and interaction; Mailbox renders sample in-world letters, not external email.
+- House and greenhouse entry, exit and indoor collision bounds live in world.ts; scene switching preserves garden state and prevents outdoor tools from acting indoors.
