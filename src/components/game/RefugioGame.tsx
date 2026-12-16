@@ -8,6 +8,8 @@ import swingSheet from "@/assets/menina_balanco.png.asset.json";
 import { swingFrame, swingOffset } from "./swing";
 import sitSheet from "@/assets/menina_sentando.png.asset.json";
 import { benchFrame, benchPosition } from "./bench";
+import flowerSheet from "@/assets/flores_crescimento.png.asset.json";
+import { FLOWERS, STAGES, daysLeft, growth, inFlowerBed, nearestFreePlot, nearestPlantedPlot, PLOTS, sizeFor, stageFor } from "./flowers";
 import girlSheet from "@/assets/menina_animacoes.png.asset.json";
 import catSheet from "@/assets/gato_animacoes.png.asset.json";
 import AnimatedSprite from "./AnimatedSprite";
@@ -28,7 +30,8 @@ const TOOLS: { id: Tool; icon: string; label: string }[] = [
   { id: "mais", icon: "•••", label: "Mais" },
 ];
 type Placed = { id: number; x: number; y: number; icon: string; size: number };
-type Panel = null | "inventario" | "personalizar" | "jardim" | "animais" | "config" | "mais" | "correio";
+type Panel = null | "inventario" | "personalizar" | "jardim" | "animais" | "config" | "mais" | "correio" | "flores";
+type Planted = { plot: number; flower: number; at: number };
 const SWEATERS = [0, 60, 140, 200, 280];
 
 export default function RefugioGame() {
@@ -50,6 +53,9 @@ export default function RefugioGame() {
   const [xp, setXp] = useState(62);
   const [level, setLevel] = useState(1);
   const [placed, setPlaced] = useState<Placed[]>([]);
+  const [now, setNow] = useState(0);
+  const [flower, setFlower] = useState(0);
+  const [planted, setPlanted] = useState<Planted[]>([]);
   const [fx, setFx] = useState<{ id: number; x: number; y: number; t: string }[]>([]);
   const [toast, setToast] = useState<string | null>(null);
   const [panel, setPanel] = useState<Panel>(null);
@@ -132,7 +138,7 @@ export default function RefugioGame() {
       if (key.startsWith("arrow") || key === " ") e.preventDefault();
       if (key === "e" || key === "enter") { if (!e.repeat) act(); }
       else if (key === " ") doJump();
-      else if (/^[1-7]$/.test(key)) { const t = TOOLS[Number(key) - 1]; if (t) setTool(t.id); }
+      else if (/^[1-7]$/.test(key)) { const t = TOOLS[Number(key) - 1]; if (t) pickTool(t.id); }
       else keys.current.add(key);
     };
     const up = (e: KeyboardEvent) => keys.current.delete(e.key.toLowerCase());
@@ -145,12 +151,15 @@ export default function RefugioGame() {
   }, []);
 
   useEffect(() => {
-    const t = window.setInterval(() => setClock((c) => advanceClock(c, 1)), 1000);
+    const t = window.setInterval(() => { setClock((c) => advanceClock(c, 1)); setNow((n) => n + 1); }, 1000);
     return () => window.clearInterval(t);
   }, []);
 
   // Load the pose sheets up front so the first sit or swing starts on its own frames.
-  useEffect(() => { for (const url of [sitSheet.url, swingSheet.url]) new Image().src = url; }, []);
+  useEffect(() => { for (const url of [sitSheet.url, swingSheet.url, flowerSheet.url]) new Image().src = url; }, []);
+
+  // The flower button opens the chooser first; the tool is armed once a flower is confirmed.
+  function pickTool(id: Tool) { if (id === "flor") setPanel("flores"); else if (id === "mais") setPanel("mais"); else setTool(id); }
 
   const actRef = useRef<() => void>(() => {});
   function act() { actRef.current(); }
@@ -211,6 +220,26 @@ export default function RefugioGame() {
       keys.current.clear(); endJoy(); setWalking(false);
       setPanel("correio"); return;
     }
+    const taken = planted.map((f) => f.plot);
+    if (scene.current === "garden" && tool === "flor" && inFlowerBed(p.x, p.y)) {
+      const plot = nearestFreePlot(p.x, p.y, taken);
+      if (plot === null) { say("Aqui já tem flor plantada. Procure um cantinho vazio 🌱"); return; }
+      if (inv.flores <= 0) { say("Acabaram as flores! Veja o Inventário 🎒"); return; }
+      setInv((v) => ({ ...v, flores: v.flores - 1 }));
+      setPlanted((l) => [...l, { plot, flower, at: now }]);
+      const spot = PLOTS[plot];
+      if (spot) pop(spot.x, spot.y - 4, "🌱");
+      say(`${FLOWERS[flower] ?? "Flor"} plantada! Ela floresce em uns 10 dias 🌱`); gain(6); return;
+    }
+    if (scene.current === "garden" && tool === "pa") {
+      const plot = nearestPlantedPlot(p.x, p.y, taken);
+      if (plot !== null) {
+        setPlanted((l) => l.filter((f) => f.plot !== plot));
+        const spot = PLOTS[plot];
+        if (spot) pop(spot.x, spot.y - 4, "🟫");
+        say("Você tirou a flor do canteiro 🪏"); return;
+      }
+    }
     if (canPet(p, c)) {
       m.petAt = m.elapsed;
       m.direction = c.x < p.x ? "left" : "right";
@@ -248,7 +277,7 @@ export default function RefugioGame() {
         else { pop(p.x + facing * 3, p.y - 2, "🟫"); say("Nada para cavar aqui…"); }
         break; }
       case "arvore": place("🌳", 6, "mudas", "Uma árvore nova! 🌳"); break;
-      case "flor": place(["🌸", "🌷", "🌼", "💮"][Math.floor(Math.random() * 4)] ?? "🌸", 2.6, "flores", "Que flor linda! 🌸"); break;
+      case "flor": say("Plante as flores na hortinha em frente à estufa 🌸"); break;
       case "movel": place("🪑", 3.2, "moveis", "Móvel colocado 🪑"); break;
       case "mais": setPanel("mais"); break;
     }
@@ -296,9 +325,17 @@ export default function RefugioGame() {
   const swingReady = !indoors && nearSwing(p.x, p.y);
   const mailboxReady = !indoors && nearMailbox(p.x, p.y);
   const benchReady = !indoors && nearBench(p.x, p.y);
-  const handReady = swinging || sitting || benchReady || swingReady || mailboxReady || houseReady || greenhouseReady;
+  const plantSpot = !indoors && !sitting && !swinging && tool === "flor" && inFlowerBed(p.x, p.y) ? nearestFreePlot(p.x, p.y, planted.map((f) => f.plot)) : null;
+  const plantAt = plantSpot === null ? undefined : PLOTS[plantSpot];
+  const handReady = plantSpot !== null || swinging || sitting || benchReady || swingReady || mailboxReady || houseReady || greenhouseReady;
   const entities = [
     ...(indoors ? [] : placed).map((i) => ({ key: `p${i.id}`, y: i.y, node: <span className="absolute -translate-x-1/2 -translate-y-full select-none" style={{ left: `${i.x}%`, top: `${i.y}%`, fontSize: `${i.size}cqw`, lineHeight: 1 }}>{i.icon}</span> })),
+    ...(indoors ? [] : planted).flatMap((f) => {
+      const spot = PLOTS[f.plot];
+      if (!spot) return [];
+      const g = growth(f.at, now), stage = stageFor(g), size = 4.6 * sizeFor(g);
+      return [{ key: `f${f.plot}`, y: spot.y, node: <AnimatedSprite url={flowerSheet.url} frame={f.flower * 4 + stage} rows={FLOWERS.length} label={`${FLOWERS[f.flower] ?? "Flor"}: ${STAGES[stage] ?? ""}${stage < 3 ? `, faltam ${daysLeft(g)} dias` : ""}`} x={spot.x} y={spot.y} width={size} height={size} /> }];
+    }),
     { key: "cat", y: c.y, node: <AnimatedSprite url={catSheet.url} frame={catFrame(m.catMoving, m.elapsed, m.catRest, petElapsed)} rows={3} label={petElapsed !== null ? "Gatinho recebendo carinho" : m.catMoving ? "Gatinho andando" : "Gatinho descansando"} x={c.x} y={c.y} width={5.8} height={5.8} flip={m.catFlip} /> },
     { key: "girl", y: swinging ? SWING.y : sitting ? BENCH_SEAT.y : p.y, node: sitting ? <AnimatedSprite key="sit" url={sitSheet.url} frame={benchFrame(sitElapsed)} rows={2} label="Personagem sentada no banco" x={seat.x} y={seat.y} width={9.5} height={9.5} hue={hue} /> : swinging ? <AnimatedSprite key="swing" url={swingSheet.url} frame={swingFrame(swingElapsed)} rows={2} label="Personagem no balanço" x={SWING.x + offset.x} y={SWING.y + 1 + offset.y} width={9.5} height={9.5} hue={hue} /> : <AnimatedSprite key="walk" url={girlSheet.url} frame={girlFrame(m.direction, walking, m.elapsed, turnElapsed, petElapsed)} rows={4} label={petElapsed !== null ? "Personagem fazendo carinho" : "Personagem"} x={petElapsed !== null ? c.x + (c.x < p.x ? 4 : -4) : p.x} y={petElapsed !== null ? c.y : p.y} width={9.5} height={9.5} flip={girlFlip} lift={jump ? 2.5 : 0} hue={hue} /> },
   ].sort((a, b) => a.y - b.y);
@@ -312,6 +349,7 @@ export default function RefugioGame() {
         {swinging && <svg className="pointer-events-none absolute inset-0 h-full w-full" viewBox="0 0 100 56.25" aria-hidden="true">
           {[74.8, 78.6].map((x) => <line key={x} x1={x} y1={13.2} x2={x + offset.x} y2={(33.5 + offset.y) * 0.5625} stroke="var(--swing-rope)" strokeWidth="0.32" />)}
         </svg>}
+        {plantAt && <span aria-hidden="true" className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 animate-pulse rounded-[50%] border-[0.18cqw] border-dashed border-ui-cream" style={{ left: `${plantAt.x}%`, top: `${plantAt.y - 0.6}%`, width: "2.4cqw", height: "1.2cqw" }} />}
         <div className="absolute inset-0">{entities.map((e) => <div key={e.key}>{e.node}</div>)}</div>
         {fx.map((f) => <span key={f.id} className="animate-float-up pointer-events-none absolute -translate-x-1/2" style={{ left: `${f.x}%`, top: `${f.y}%`, fontSize: "2.4cqw" }}>{f.t}</span>)}
         {/* light */}
@@ -366,17 +404,17 @@ export default function RefugioGame() {
         {/* barra de ferramentas */}
         <div className="absolute bottom-[2.5%] left-1/2 flex -translate-x-[45%] gap-[0.5cqw] rounded-[1.2cqw] border-[0.2cqw] border-ui-border bg-ui-panel/95 p-[0.5cqw] shadow-ui">
           {TOOLS.map((t, i) => (
-            <button key={t.id} aria-label={t.label} title={`${t.label} (${i + 1})`} onClick={() => (t.id === "mais" ? setPanel("mais") : setTool(t.id))}
+            <button key={t.id} aria-label={t.label} title={`${t.label} (${i + 1})`} onClick={() => pickTool(t.id)}
               className={`flex items-center justify-center rounded-[0.9cqw] transition-all ${tool === t.id ? "bg-ui-selected ring-[0.2cqw] ring-ui-sun" : "bg-ui-slot hover:bg-ui-selected/60"}`}
               style={{ width: "5.4cqw", height: "5cqw", fontSize: t.id === "mais" ? "1.6cqw" : "3cqw" }}>
-              <span className={t.id === "mais" ? "font-black tracking-widest text-ui-muted" : ""}>{t.icon}</span>
+              {t.id === "flor" && tool === "flor" ? <FlowerIcon flower={flower} size={4.2} /> : <span className={t.id === "mais" ? "font-black tracking-widest text-ui-muted" : ""}>{t.icon}</span>}
             </button>
           ))}
         </div>
 
         {/* ações */}
         <RoundBtn className="right-[2.5%] top-[65%]" size={5} label="Magia" onClick={() => { setMagic((m) => !m); say(magic ? "A magia se acalmou" : "✨ Vagalumes mágicos! ✨"); }}><Sparkles className="fill-ui-sun/60 text-ui-purple" style={{ width: "3cqw", height: "3cqw" }} /></RoundBtn>
-        <RoundBtn className="bottom-[7%] right-[11.5%]" size={6.5} label={swinging ? "Descer do balanço (E)" : sitting ? "Levantar do banco (E)" : benchReady ? "Sentar no banco (E)" : greenhouseReady ? inGreenhouse ? "Sair da estufa (E)" : "Entrar na estufa (E)" : houseReady ? indoors ? "Sair da casa (E)" : "Entrar na casa (E)" : swingReady ? "Usar balanço (E)" : mailboxReady ? "Abrir caixa de correio (E)" : "Interagir (E)"} onClick={act}><Hand className={handReady ? "fill-ui-sun text-ui-sun" : "fill-ui-purple/80 text-ui-purple"} style={{ width: "3.6cqw", height: "3.6cqw" }} /></RoundBtn>
+        <RoundBtn className="bottom-[7%] right-[11.5%]" size={6.5} label={plantSpot !== null ? "Plantar flor (E)" : swinging ? "Descer do balanço (E)" : sitting ? "Levantar do banco (E)" : benchReady ? "Sentar no banco (E)" : greenhouseReady ? inGreenhouse ? "Sair da estufa (E)" : "Entrar na estufa (E)" : houseReady ? indoors ? "Sair da casa (E)" : "Entrar na casa (E)" : swingReady ? "Usar balanço (E)" : mailboxReady ? "Abrir caixa de correio (E)" : "Interagir (E)"} onClick={act}><Hand className={handReady ? "fill-ui-sun text-ui-sun" : "fill-ui-purple/80 text-ui-purple"} style={{ width: "3.6cqw", height: "3.6cqw" }} /></RoundBtn>
         <RoundBtn className="bottom-[8%] right-[1.8%]" size={7.5} label="Pular (Espaço)" onClick={doJump}><ArrowBigUp className="fill-ui-purple text-ui-purple" style={{ width: "4.6cqw", height: "4.6cqw" }} /></RoundBtn>
 
         {toast && <div className="animate-pop absolute left-1/2 top-[14%] -translate-x-1/2 rounded-full border-[0.2cqw] border-ui-border bg-ui-panel px-[2cqw] py-[0.7cqw] font-extrabold text-ui-ink shadow-ui" style={{ fontSize: "1.3cqw" }}>{toast}</div>}
@@ -385,13 +423,20 @@ export default function RefugioGame() {
           <div className="absolute inset-0 flex items-center justify-center bg-ui-dark/40" onClick={() => setPanel(null)}>
             <div className="animate-pop relative rounded-[1.6cqw] border-[0.3cqw] border-ui-border bg-ui-panel p-[2cqw] text-ui-ink shadow-ui" style={{ width: "40cqw", fontSize: "1.3cqw" }} onClick={(e) => e.stopPropagation()}>
               <button aria-label="Fechar" onClick={() => setPanel(null)} className="absolute right-[1cqw] top-[1cqw] rounded-full bg-ui-slot p-[0.4cqw]"><X style={{ width: "1.6cqw", height: "1.6cqw" }} /></button>
-              <PanelBody panel={panel} inv={inv} hue={hue} setHue={setHue} placed={placed} level={level} setTool={(t) => { setTool(t); setPanel(null); }} refill={() => { setInv((v) => ({ ...v, sementes: v.sementes + 5, flores: v.flores + 5, mudas: v.mudas + 1 })); say("Encomenda recebida! 📦"); setPanel(null); }} />
+              <PanelBody panel={panel} flower={flower} setFlower={setFlower} plant={() => { setTool("flor"); setPanel(null); say(`${FLOWERS[flower] ?? "Flor"} escolhida! Vá até a hortinha e use a mão para plantar 🌱`); }} inv={inv} hue={hue} setHue={setHue} placed={placed} level={level} setTool={(t) => { setPanel(null); pickTool(t); }} refill={() => { setInv((v) => ({ ...v, sementes: v.sementes + 5, flores: v.flores + 5, mudas: v.mudas + 1 })); say("Encomenda recebida! 📦"); setPanel(null); }} />
             </div>
           </div>
         )}
       </div>
     </div>
   );
+}
+
+/** One cell of the flower atlas; the last column is the bloom. */
+function FlowerIcon({ flower, size, stage = 3 }: { flower: number; size: number; stage?: number }) {
+  return <span className="relative inline-block overflow-hidden" style={{ width: `${size}cqw`, height: `${size}cqw` }}>
+    <img src={flowerSheet.url} alt="" draggable={false} className="pixelated absolute max-w-none" style={{ width: "400%", height: `${FLOWERS.length * 100}%`, left: `${-stage * 100}%`, top: `${-flower * 100}%` }} />
+  </span>;
 }
 
 function RoundBtn({ children, className, size, label, onClick }: { children: ReactNode; className: string; size: number; label: string; onClick: () => void }) {
@@ -402,9 +447,13 @@ function RoundBtn({ children, className, size, label, onClick }: { children: Rea
   );
 }
 
-function PanelBody({ panel, inv, hue, setHue, placed, level, setTool, refill }: { panel: Exclude<Panel, null>; inv: Record<string, number>; hue: number; setHue: (h: number) => void; placed: Placed[]; level: number; setTool: (t: Tool) => void; refill: () => void }) {
+function PanelBody({ panel, flower, setFlower, plant, inv, hue, setHue, placed, level, setTool, refill }: { panel: Exclude<Panel, null>; flower: number; setFlower: (f: number) => void; plant: () => void; inv: Record<string, number>; hue: number; setHue: (h: number) => void; placed: Placed[]; level: number; setTool: (t: Tool) => void; refill: () => void }) {
   if (panel === "correio") return <Mailbox />;
   const title = (t: string) => <h2 className="mb-[1cqw] font-black" style={{ fontSize: "2cqw" }}>{t}</h2>;
+  if (panel === "flores") return <>{title("🌸 Escolha a flor para plantar")}
+    <div role="radiogroup" aria-label="Flores" className="grid grid-cols-5 gap-[0.6cqw]">{FLOWERS.map((name, i) => <button key={name} role="radio" aria-checked={flower === i} onClick={() => setFlower(i)} className={`flex flex-col items-center rounded-[0.8cqw] p-[0.4cqw] transition-all ${flower === i ? "bg-ui-selected ring-[0.25cqw] ring-ui-sun" : "bg-ui-slot hover:bg-ui-selected/60"}`}><FlowerIcon flower={i} size={5} /><span className="font-bold" style={{ fontSize: "1.1cqw" }}>{name}</span></button>)}</div>
+    <p className="mt-[1cqw] text-ui-muted" style={{ fontSize: "1.1cqw" }}>Plante na hortinha em frente à estufa. Cada flor leva uns 10 dias do jogo para crescer toda. Você tem {inv["flores"] ?? 0} para plantar.</p>
+    <button onClick={plant} className="mt-[1cqw] w-full rounded-full bg-ui-pink py-[0.6cqw] font-black text-ui-ink">🌱 Plantar {FLOWERS[flower] ?? ""}</button></>;
   if (panel === "inventario") return <>{title("🎒 Inventário")}<div className="grid grid-cols-5 gap-[0.6cqw]">{([["🌼", "Sementes", inv["sementes"]], ["🌸", "Flores", inv["flores"]], ["🌳", "Mudas", inv["mudas"]], ["🪑", "Móveis", inv["moveis"]], ["💧", "Água", inv["agua"]]] as const).map(([i, n, q]) => <div key={n} className="flex flex-col items-center rounded-[0.8cqw] bg-ui-slot p-[0.6cqw]"><span style={{ fontSize: "2.6cqw" }}>{i}</span><span className="font-bold">{n}</span><span className="font-black text-ui-purple">x{q ?? 0}</span></div>)}</div><button onClick={refill} className="mt-[1.2cqw] w-full rounded-full bg-ui-pink py-[0.6cqw] font-black text-ui-ink">📦 Pedir mais suprimentos</button></>;
   if (panel === "personalizar") return <>{title("👕 Personalizar")}<p className="mb-[0.8cqw]">Cor do suéter:</p><div className="flex gap-[0.8cqw]">{SWEATERS.map((h) => <button key={h} aria-label={`Cor ${h}`} onClick={() => setHue(h)} className={`rounded-full bg-ui-pink ${hue === h ? "ring-[0.3cqw] ring-ui-purple" : ""}`} style={{ width: "4cqw", height: "4cqw", filter: `hue-rotate(${h}deg)` }} />)}</div></>;
   if (panel === "jardim") return <>{title("🌿 Jardim")}<p>Plantas no seu refúgio: <b>{placed.length}</b></p><p>Mudinhas crescendo: <b>{placed.filter((p) => p.icon === "🌱").length}</b></p><p className="mt-[0.8cqw] text-ui-muted">Dica: use as sementes na horta e regue com o regador. Encha o regador no lago!</p></>;

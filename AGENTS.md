@@ -37,3 +37,4 @@ use the editor.
 - Mailbox reachability lives in world.ts and is shared by the hand and interaction; Mailbox renders sample in-world letters, not external email.
 - House and greenhouse entry, exit and indoor collision bounds live in world.ts; scene switching preserves garden state and prevents outdoor tools from acting indoors.
 - Bench reach, seat and exit points live in world.ts; sit-down and resting frame timing is pure logic in bench.ts (src/test/bench.test.ts), drawn from the menina_sentando sheet over the bench in the background art.
+- Flower types, planting spots, reach and the ten-game-day growth curve are pure functions in flowers.ts (src/test/flowers.test.ts); the game keeps a running game-minute counter beside the clock and draws planted flowers from the flores_crescimento atlas (one row per flower, one column per stage).
