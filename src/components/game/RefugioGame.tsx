@@ -19,10 +19,9 @@ import catImg from "@/assets/gato_sprite.png.asset.json";
 import avatarImg from "@/assets/avatar_menina.png.asset.json";
 import { BENCH_EXIT, BENCH_SEAT, GARDEN, HOUSE, HOUSE_ENTRY, nearBench, SPOTS, SWING, WALK_SPEED, nearHouse, nearHouseExit, GREENHOUSE, GREENHOUSE_ENTRY, nearGreenhouse, nearGreenhouseExit, isGreenhouseFree, nearMailbox, nearSwing, advanceClock, formatClock, inRect, isFree, isIndoorFree } from "./world";
 
-type Tool = "regador" | "sementes" | "pa" | "arvore" | "flor" | "movel" | "mais";
+type Tool = "regador" | "pa" | "arvore" | "flor" | "movel" | "mais";
 const TOOLS: { id: Tool; icon: string; label: string }[] = [
   { id: "regador", icon: "🚿", label: "Regador" },
-  { id: "sementes", icon: "🌼", label: "Sementes" },
   { id: "pa", icon: "🪏", label: "Pá" },
   { id: "arvore", icon: "🌳", label: "Árvore" },
   { id: "flor", icon: "🌸", label: "Flor" },
@@ -30,7 +29,7 @@ const TOOLS: { id: Tool; icon: string; label: string }[] = [
   { id: "mais", icon: "•••", label: "Mais" },
 ];
 type Placed = { id: number; x: number; y: number; icon: string; size: number };
-type Panel = null | "inventario" | "personalizar" | "jardim" | "animais" | "config" | "mais" | "correio" | "flores";
+type Panel = null | "inventario" | "personalizar" | "jardim" | "config" | "mais" | "correio" | "flores";
 type Planted = { plot: number; flower: number; at: number };
 const SWEATERS = [0, 60, 140, 200, 280];
 
@@ -48,7 +47,7 @@ export default function RefugioGame() {
   const [facing, setFacing] = useState(1);
   const [walking, setWalking] = useState(false);
   const [jump, setJump] = useState(false);
-  const [tool, setTool] = useState<Tool>("sementes");
+  const [tool, setTool] = useState<Tool>("regador");
   const [clock, setClock] = useState({ min: 980, day: 4, date: 24 });
   const [xp, setXp] = useState(62);
   const [level, setLevel] = useState(1);
@@ -63,7 +62,7 @@ export default function RefugioGame() {
   mailboxOpen.current = panel === "correio";
   const [magic, setMagic] = useState(false);
   const [hue, setHue] = useState(0);
-  const [inv, setInv] = useState({ sementes: 12, flores: 8, mudas: 3, moveis: 2, agua: 10 });
+  const [inv, setInv] = useState({ flores: 8, mudas: 3, moveis: 2, agua: 10 });
   const [knob, setKnob] = useState({ x: 0, y: 0 });
   const idRef = useRef(1);
 
@@ -138,7 +137,7 @@ export default function RefugioGame() {
       if (key.startsWith("arrow") || key === " ") e.preventDefault();
       if (key === "e" || key === "enter") { if (!e.repeat) act(); }
       else if (key === " ") doJump();
-      else if (/^[1-7]$/.test(key)) { const t = TOOLS[Number(key) - 1]; if (t) pickTool(t.id); }
+      else if (/^[1-6]$/.test(key)) { const t = TOOLS[Number(key) - 1]; if (t) pickTool(t.id); }
       else keys.current.add(key);
     };
     const up = (e: KeyboardEvent) => keys.current.delete(e.key.toLowerCase());
@@ -268,9 +267,6 @@ export default function RefugioGame() {
         if (p.x > 66 && p.y < 64 && p.x < 92) { setInv((v) => ({ ...v, agua: 10 })); say("Regador cheio! 💧"); return; }
         setInv((v) => ({ ...v, agua: v.agua - 1 }));
         pop(p.x + facing * 4, p.y - 6, "💧"); say(garden ? "As plantinhas agradecem! 🌱" : "Você regou a grama ✨"); gain(garden ? 5 : 1); break;
-      case "sementes":
-        if (!garden) { say("Plante as sementes na horta 🌱"); return; }
-        place("🌱", 2.2, "sementes", "Sementes plantadas! 🌱"); break;
       case "pa": {
         const near = placed.reduce<Placed | null>((b, it) => { const d = Math.hypot(it.x - p.x, (it.y - p.y) / 1.6); return d < 6 && (!b || d < Math.hypot(b.x - p.x, (b.y - p.y) / 1.6)) ? it : b; }, null);
         if (near) { setPlaced((l) => l.filter((i) => i.id !== near.id)); pop(near.x, near.y - 4, "🟫"); say("Você cavou e recolheu 🪏"); }
@@ -384,7 +380,7 @@ export default function RefugioGame() {
         <RoundBtn className="right-[1.4%] top-[2.2%]" size={5} label="Configurações" onClick={() => setPanel("config")}><Settings className="text-ui-purple" style={{ width: "3cqw", height: "3cqw" }} strokeWidth={2.5} /></RoundBtn>
 
         {/* menu lateral */}
-        {([["inventario", "🎒", "Inventário", 22.5], ["personalizar", "👕", "Personalizar", 37.5], ["jardim", "🌿", "Jardim", 52.5], ["animais", "🐾", "Animais", 65]] as const).map(([id, icon, label, top]) => (
+        {([["inventario", "🎒", "Inventário", 22.5], ["personalizar", "👕", "Personalizar", 37.5], ["jardim", "🌿", "Jardim", 52.5]] as const).map(([id, icon, label, top]) => (
           <button key={id} onClick={() => setPanel(id)} className="absolute left-[1.3%] flex flex-col items-center justify-center rounded-[1.3cqw] border-[0.2cqw] border-ui-border bg-ui-panel shadow-ui transition-transform hover:scale-105 active:scale-95" style={{ top: `${top}%`, width: "6.6cqw", height: "7cqw" }}>
             <span style={{ fontSize: "3.3cqw", lineHeight: 1 }}>{icon}</span>
             <span className="mt-[0.2cqw] font-extrabold text-ui-ink" style={{ fontSize: "1cqw" }}>{label}</span>
@@ -423,7 +419,7 @@ export default function RefugioGame() {
           <div className="absolute inset-0 flex items-center justify-center bg-ui-dark/40" onClick={() => setPanel(null)}>
             <div className="animate-pop relative rounded-[1.6cqw] border-[0.3cqw] border-ui-border bg-ui-panel p-[2cqw] text-ui-ink shadow-ui" style={{ width: "40cqw", fontSize: "1.3cqw" }} onClick={(e) => e.stopPropagation()}>
               <button aria-label="Fechar" onClick={() => setPanel(null)} className="absolute right-[1cqw] top-[1cqw] rounded-full bg-ui-slot p-[0.4cqw]"><X style={{ width: "1.6cqw", height: "1.6cqw" }} /></button>
-              <PanelBody panel={panel} flower={flower} setFlower={setFlower} plant={() => { setTool("flor"); setPanel(null); say(`${FLOWERS[flower] ?? "Flor"} escolhida! Vá até a hortinha e use a mão para plantar 🌱`); }} inv={inv} hue={hue} setHue={setHue} placed={placed} level={level} setTool={(t) => { setPanel(null); pickTool(t); }} refill={() => { setInv((v) => ({ ...v, sementes: v.sementes + 5, flores: v.flores + 5, mudas: v.mudas + 1 })); say("Encomenda recebida! 📦"); setPanel(null); }} />
+              <PanelBody panel={panel} flowers={planted.length} flower={flower} setFlower={setFlower} plant={() => { setTool("flor"); setPanel(null); say(`${FLOWERS[flower] ?? "Flor"} escolhida! Vá até a hortinha e use a mão para plantar 🌱`); }} inv={inv} hue={hue} setHue={setHue} placed={placed} level={level} setTool={(t) => { setPanel(null); pickTool(t); }} refill={() => { setInv((v) => ({ ...v, flores: v.flores + 5, mudas: v.mudas + 1 })); say("Encomenda recebida! 📦"); setPanel(null); }} />
             </div>
           </div>
         )}
@@ -447,17 +443,16 @@ function RoundBtn({ children, className, size, label, onClick }: { children: Rea
   );
 }
 
-function PanelBody({ panel, flower, setFlower, plant, inv, hue, setHue, placed, level, setTool, refill }: { panel: Exclude<Panel, null>; flower: number; setFlower: (f: number) => void; plant: () => void; inv: Record<string, number>; hue: number; setHue: (h: number) => void; placed: Placed[]; level: number; setTool: (t: Tool) => void; refill: () => void }) {
+function PanelBody({ panel, flowers, flower, setFlower, plant, inv, hue, setHue, placed, level, setTool, refill }: { panel: Exclude<Panel, null>; flowers: number; flower: number; setFlower: (f: number) => void; plant: () => void; inv: Record<string, number>; hue: number; setHue: (h: number) => void; placed: Placed[]; level: number; setTool: (t: Tool) => void; refill: () => void }) {
   if (panel === "correio") return <Mailbox />;
   const title = (t: string) => <h2 className="mb-[1cqw] font-black" style={{ fontSize: "2cqw" }}>{t}</h2>;
   if (panel === "flores") return <>{title("🌸 Escolha a flor para plantar")}
     <div role="radiogroup" aria-label="Flores" className="grid grid-cols-5 gap-[0.6cqw]">{FLOWERS.map((name, i) => <button key={name} role="radio" aria-checked={flower === i} onClick={() => setFlower(i)} className={`flex flex-col items-center rounded-[0.8cqw] p-[0.4cqw] transition-all ${flower === i ? "bg-ui-selected ring-[0.25cqw] ring-ui-sun" : "bg-ui-slot hover:bg-ui-selected/60"}`}><FlowerIcon flower={i} size={5} /><span className="font-bold" style={{ fontSize: "1.1cqw" }}>{name}</span></button>)}</div>
     <p className="mt-[1cqw] text-ui-muted" style={{ fontSize: "1.1cqw" }}>Plante na hortinha em frente à estufa. Cada flor leva uns 10 dias do jogo para crescer toda. Você tem {inv["flores"] ?? 0} para plantar.</p>
     <button onClick={plant} className="mt-[1cqw] w-full rounded-full bg-ui-pink py-[0.6cqw] font-black text-ui-ink">🌱 Plantar {FLOWERS[flower] ?? ""}</button></>;
-  if (panel === "inventario") return <>{title("🎒 Inventário")}<div className="grid grid-cols-5 gap-[0.6cqw]">{([["🌼", "Sementes", inv["sementes"]], ["🌸", "Flores", inv["flores"]], ["🌳", "Mudas", inv["mudas"]], ["🪑", "Móveis", inv["moveis"]], ["💧", "Água", inv["agua"]]] as const).map(([i, n, q]) => <div key={n} className="flex flex-col items-center rounded-[0.8cqw] bg-ui-slot p-[0.6cqw]"><span style={{ fontSize: "2.6cqw" }}>{i}</span><span className="font-bold">{n}</span><span className="font-black text-ui-purple">x{q ?? 0}</span></div>)}</div><button onClick={refill} className="mt-[1.2cqw] w-full rounded-full bg-ui-pink py-[0.6cqw] font-black text-ui-ink">📦 Pedir mais suprimentos</button></>;
+  if (panel === "inventario") return <>{title("🎒 Inventário")}<div className="grid grid-cols-4 gap-[0.6cqw]">{([["🌸", "Flores", inv["flores"]], ["🌳", "Mudas", inv["mudas"]], ["🪑", "Móveis", inv["moveis"]], ["💧", "Água", inv["agua"]]] as const).map(([i, n, q]) => <div key={n} className="flex flex-col items-center rounded-[0.8cqw] bg-ui-slot p-[0.6cqw]"><span style={{ fontSize: "2.6cqw" }}>{i}</span><span className="font-bold">{n}</span><span className="font-black text-ui-purple">x{q ?? 0}</span></div>)}</div><button onClick={refill} className="mt-[1.2cqw] w-full rounded-full bg-ui-pink py-[0.6cqw] font-black text-ui-ink">📦 Pedir mais suprimentos</button></>;
   if (panel === "personalizar") return <>{title("👕 Personalizar")}<p className="mb-[0.8cqw]">Cor do suéter:</p><div className="flex gap-[0.8cqw]">{SWEATERS.map((h) => <button key={h} aria-label={`Cor ${h}`} onClick={() => setHue(h)} className={`rounded-full bg-ui-pink ${hue === h ? "ring-[0.3cqw] ring-ui-purple" : ""}`} style={{ width: "4cqw", height: "4cqw", filter: `hue-rotate(${h}deg)` }} />)}</div></>;
-  if (panel === "jardim") return <>{title("🌿 Jardim")}<p>Plantas no seu refúgio: <b>{placed.length}</b></p><p>Mudinhas crescendo: <b>{placed.filter((p) => p.icon === "🌱").length}</b></p><p className="mt-[0.8cqw] text-ui-muted">Dica: use as sementes na horta e regue com o regador. Encha o regador no lago!</p></>;
-  if (panel === "animais") return <>{title("🐾 Animais")}<div className="flex items-center gap-[1cqw] rounded-[0.8cqw] bg-ui-slot p-[0.8cqw]"><img src={catImg.url} alt="" className="pixelated" style={{ width: "5cqw" }} /><div><b>Biscoito</b><p>Felicidade: 💕💕💕💕🤍</p><p className="text-ui-muted">Chegue perto e use a mãozinha para fazer carinho.</p></div></div></>;
-  if (panel === "mais") return <>{title("Mais ferramentas")}<div className="grid grid-cols-3 gap-[0.6cqw]">{TOOLS.slice(0, 6).map((t) => <button key={t.id} onClick={() => setTool(t.id)} className="rounded-[0.8cqw] bg-ui-slot p-[0.6cqw]"><span style={{ fontSize: "2.4cqw" }}>{t.icon}</span><div className="font-bold">{t.label}</div></button>)}</div></>;
+  if (panel === "jardim") return <>{title("🌿 Jardim")}<p>Flores na hortinha: <b>{flowers}</b></p><p>Enfeites no seu refúgio: <b>{placed.length}</b></p><p className="mt-[0.8cqw] text-ui-muted">Dica: escolha uma flor no botão 🌸 e plante na hortinha em frente à estufa.</p></>;
+  if (panel === "mais") return <>{title("Mais ferramentas")}<div className="grid grid-cols-3 gap-[0.6cqw]">{TOOLS.slice(0, 5).map((t) => <button key={t.id} onClick={() => setTool(t.id)} className="rounded-[0.8cqw] bg-ui-slot p-[0.6cqw]"><span style={{ fontSize: "2.4cqw" }}>{t.icon}</span><div className="font-bold">{t.label}</div></button>)}</div></>;
   return <>{title("⚙️ Configurações")}<p>Nível atual: <b>{level}</b></p><p className="mt-[0.6cqw]"><b>Controles:</b> WASD / setas ou joystick para andar · E para interagir · Espaço para pular · 1–7 para ferramentas.</p></>;
 }
