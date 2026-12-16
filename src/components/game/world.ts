@@ -53,7 +53,14 @@ export const nearSwing = (x: number, y: number) => Math.hypot(x - SWING.x, (y - 
 const swingPath = (x: number, y: number) =>
   (x >= 65 && x <= 70 && y >= 35 && y <= 46) ||
   (x >= 65 && x <= 80 && y >= 35 && y <= 40.5);
-export const isFree = (x: number, y: number) => swingPath(x, y) ||
+// The bench between the greenhouse and the house: where she stands to sit, where her feet rest once seated, and where she gets up to.
+export const BENCH = { x: 35, y: 40 };
+export const BENCH_SEAT = { x: 35, y: 38.5 };
+export const BENCH_EXIT = { x: 35, y: 41 };
+export const nearBench = (x: number, y: number) => Math.hypot(x - BENCH.x, (y - BENCH.y) / 1.6) <= 4.5;
+// The strip of grass in front of the bench, between the watering can and the porch bush.
+const benchPath = (x: number, y: number) => x >= 33 && x <= 37.5 && y >= 39.5 && y <= 46;
+export const isFree = (x: number, y: number) => swingPath(x, y) || benchPath(x, y) ||
   x > 1 && x < 99 && y > 1 && y < 99 && !BLOCKED.some(([a, b, c, d]) => x > a && x < c && y > b && y < d);
 
 export const GARDEN: Rect = [12, 47, 37.5, 68.5];

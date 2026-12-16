@@ -6,6 +6,8 @@ import houseBg from "@/assets/casa_interior.png.asset.json";
 import greenhouseBg from "@/assets/estufa_interior.png.asset.json";
 import swingSheet from "@/assets/menina_balanco.png.asset.json";
 import { swingFrame, swingOffset } from "./swing";
+import sitSheet from "@/assets/menina_sentando.png.asset.json";
+import { benchFrame, benchPosition } from "./bench";
 import girlSheet from "@/assets/menina_animacoes.png.asset.json";
 import catSheet from "@/assets/gato_animacoes.png.asset.json";
 import AnimatedSprite from "./AnimatedSprite";
@@ -13,7 +15,7 @@ import Mailbox from "./Mailbox";
 import { canPet, catFrame, directionFor, followCat, girlFrame, PET_DURATION, TURN_DURATION, type Direction } from "./animation";
 import catImg from "@/assets/gato_sprite.png.asset.json";
 import avatarImg from "@/assets/avatar_menina.png.asset.json";
-import { GARDEN, HOUSE, HOUSE_ENTRY, SPOTS, SWING, WALK_SPEED, nearHouse, nearHouseExit, GREENHOUSE, GREENHOUSE_ENTRY, nearGreenhouse, nearGreenhouseExit, isGreenhouseFree, nearMailbox, nearSwing, advanceClock, formatClock, inRect, isFree, isIndoorFree } from "./world";
+import { BENCH_EXIT, BENCH_SEAT, GARDEN, HOUSE, HOUSE_ENTRY, nearBench, SPOTS, SWING, WALK_SPEED, nearHouse, nearHouseExit, GREENHOUSE, GREENHOUSE_ENTRY, nearGreenhouse, nearGreenhouseExit, isGreenhouseFree, nearMailbox, nearSwing, advanceClock, formatClock, inRect, isFree, isIndoorFree } from "./world";
 
 type Tool = "regador" | "sementes" | "pa" | "arvore" | "flor" | "movel" | "mais";
 const TOOLS: { id: Tool; icon: string; label: string }[] = [
@@ -34,6 +36,8 @@ export default function RefugioGame() {
   const cat = useRef({ x: 59, y: 62.5 });
   const scene = useRef<"garden" | "house" | "greenhouse">("garden");
   const swingAt = useRef<number | null>(null);
+  const benchAt = useRef<number | null>(null);
+  const benchFrom = useRef({ x: 0, y: 0 });
   const motion = useRef({ direction: "down" as Direction, elapsed: 0, turnAt: -1000, petAt: -10000, catRest: 0, catMoving: false, catFlip: false });
   const keys = useRef(new Set<string>());
   const joy = useRef({ x: 0, y: 0 });
@@ -98,7 +102,7 @@ export default function RefugioGame() {
       const p = pos.current;
       const oldX = p.x, oldY = p.y;
       const sp = WALK_SPEED * dt;
-      if (len > 0.1 && !petting && swingAt.current === null && !mailboxOpen.current) {
+      if (len > 0.1 && !petting && swingAt.current === null && benchAt.current === null && !mailboxOpen.current) {
         const nextDirection = directionFor(dx, dy);
         if (nextDirection !== m.direction) { m.direction = nextDirection; m.turnAt = m.elapsed; }
         const nx = p.x + dx * sp, ny = p.y + dy * sp * 1.6;
@@ -145,9 +149,12 @@ export default function RefugioGame() {
     return () => window.clearInterval(t);
   }, []);
 
+  // Load the pose sheets up front so the first sit or swing starts on its own frames.
+  useEffect(() => { for (const url of [sitSheet.url, swingSheet.url]) new Image().src = url; }, []);
+
   const actRef = useRef<() => void>(() => {});
   function act() { actRef.current(); }
-  function doJump() { if (swingAt.current !== null) return; setJump(true); window.setTimeout(() => setJump(false), 380); }
+  function doJump() { if (swingAt.current !== null || benchAt.current !== null) return; setJump(true); window.setTimeout(() => setJump(false), 380); }
 
   actRef.current = () => {
     if (mailboxOpen.current) return;
@@ -158,6 +165,13 @@ export default function RefugioGame() {
       p.x = 77; p.y = 40;
       keys.current.clear(); endJoy();
       say("Você desceu do balanço 🌿"); return;
+    }
+    if (benchAt.current !== null) {
+      benchAt.current = null;
+      p.x = BENCH_EXIT.x; p.y = BENCH_EXIT.y;
+      m.direction = "down"; m.turnAt = -1000;
+      keys.current.clear(); endJoy();
+      say("Você se levantou do banco 🌿"); return;
     }
     if (m.elapsed - m.petAt < PET_DURATION) return;
     const changeScene = (to: "garden" | "house" | "greenhouse") => {
@@ -186,6 +200,12 @@ export default function RefugioGame() {
       swingAt.current = m.elapsed;
       keys.current.clear(); endJoy(); setWalking(false);
       say("Wiii! Use a mão de novo para descer 🌳"); return;
+    }
+    if (scene.current === "garden" && nearBench(p.x, p.y)) {
+      benchAt.current = m.elapsed;
+      benchFrom.current = { x: p.x, y: p.y };
+      keys.current.clear(); endJoy(); setWalking(false); setJump(false);
+      say("Que paz… Use a mão de novo para levantar ☁️"); gain(2); return;
     }
     if (scene.current === "garden" && nearMailbox(p.x, p.y)) {
       keys.current.clear(); endJoy(); setWalking(false);
@@ -266,17 +286,21 @@ export default function RefugioGame() {
   const swinging = swingAt.current !== null;
   const swingElapsed = swinging ? m.elapsed - (swingAt.current ?? m.elapsed) : 0;
   const offset = swingOffset(swingElapsed);
+  const sitting = benchAt.current !== null;
+  const sitElapsed = sitting ? m.elapsed - (benchAt.current ?? m.elapsed) : 0;
+  const seat = benchPosition(sitElapsed, benchFrom.current);
   const inGreenhouse = scene.current === "greenhouse";
   const indoors = scene.current === "house" || inGreenhouse;
   const greenhouseReady = inGreenhouse ? nearGreenhouseExit(p.x, p.y) : !indoors && nearGreenhouse(p.x, p.y);
   const houseReady = scene.current === "house" ? nearHouseExit(p.x, p.y) : !indoors && nearHouse(p.x, p.y);
   const swingReady = !indoors && nearSwing(p.x, p.y);
   const mailboxReady = !indoors && nearMailbox(p.x, p.y);
-  const handReady = swinging || swingReady || mailboxReady || houseReady || greenhouseReady;
+  const benchReady = !indoors && nearBench(p.x, p.y);
+  const handReady = swinging || sitting || benchReady || swingReady || mailboxReady || houseReady || greenhouseReady;
   const entities = [
     ...(indoors ? [] : placed).map((i) => ({ key: `p${i.id}`, y: i.y, node: <span className="absolute -translate-x-1/2 -translate-y-full select-none" style={{ left: `${i.x}%`, top: `${i.y}%`, fontSize: `${i.size}cqw`, lineHeight: 1 }}>{i.icon}</span> })),
     { key: "cat", y: c.y, node: <AnimatedSprite url={catSheet.url} frame={catFrame(m.catMoving, m.elapsed, m.catRest, petElapsed)} rows={3} label={petElapsed !== null ? "Gatinho recebendo carinho" : m.catMoving ? "Gatinho andando" : "Gatinho descansando"} x={c.x} y={c.y} width={5.8} height={5.8} flip={m.catFlip} /> },
-    { key: "girl", y: swinging ? SWING.y : p.y, node: swinging ? <AnimatedSprite url={swingSheet.url} frame={swingFrame(swingElapsed)} rows={2} label="Personagem no balanço" x={SWING.x + offset.x} y={SWING.y + 1 + offset.y} width={9.5} height={9.5} hue={hue} /> : <AnimatedSprite url={girlSheet.url} frame={girlFrame(m.direction, walking, m.elapsed, turnElapsed, petElapsed)} rows={4} label={petElapsed !== null ? "Personagem fazendo carinho" : "Personagem"} x={petElapsed !== null ? c.x + (c.x < p.x ? 4 : -4) : p.x} y={petElapsed !== null ? c.y : p.y} width={9.5} height={9.5} flip={girlFlip} lift={jump ? 2.5 : 0} hue={hue} /> },
+    { key: "girl", y: swinging ? SWING.y : sitting ? BENCH_SEAT.y : p.y, node: sitting ? <AnimatedSprite key="sit" url={sitSheet.url} frame={benchFrame(sitElapsed)} rows={2} label="Personagem sentada no banco" x={seat.x} y={seat.y} width={9.5} height={9.5} hue={hue} /> : swinging ? <AnimatedSprite key="swing" url={swingSheet.url} frame={swingFrame(swingElapsed)} rows={2} label="Personagem no balanço" x={SWING.x + offset.x} y={SWING.y + 1 + offset.y} width={9.5} height={9.5} hue={hue} /> : <AnimatedSprite key="walk" url={girlSheet.url} frame={girlFrame(m.direction, walking, m.elapsed, turnElapsed, petElapsed)} rows={4} label={petElapsed !== null ? "Personagem fazendo carinho" : "Personagem"} x={petElapsed !== null ? c.x + (c.x < p.x ? 4 : -4) : p.x} y={petElapsed !== null ? c.y : p.y} width={9.5} height={9.5} flip={girlFlip} lift={jump ? 2.5 : 0} hue={hue} /> },
   ].sort((a, b) => a.y - b.y);
 
   return (
@@ -352,7 +376,7 @@ export default function RefugioGame() {
 
         {/* ações */}
         <RoundBtn className="right-[2.5%] top-[65%]" size={5} label="Magia" onClick={() => { setMagic((m) => !m); say(magic ? "A magia se acalmou" : "✨ Vagalumes mágicos! ✨"); }}><Sparkles className="fill-ui-sun/60 text-ui-purple" style={{ width: "3cqw", height: "3cqw" }} /></RoundBtn>
-        <RoundBtn className="bottom-[7%] right-[11.5%]" size={6.5} label={swinging ? "Descer do balanço (E)" : greenhouseReady ? inGreenhouse ? "Sair da estufa (E)" : "Entrar na estufa (E)" : houseReady ? indoors ? "Sair da casa (E)" : "Entrar na casa (E)" : swingReady ? "Usar balanço (E)" : mailboxReady ? "Abrir caixa de correio (E)" : "Interagir (E)"} onClick={act}><Hand className={handReady ? "fill-ui-sun text-ui-sun" : "fill-ui-purple/80 text-ui-purple"} style={{ width: "3.6cqw", height: "3.6cqw" }} /></RoundBtn>
+        <RoundBtn className="bottom-[7%] right-[11.5%]" size={6.5} label={swinging ? "Descer do balanço (E)" : sitting ? "Levantar do banco (E)" : benchReady ? "Sentar no banco (E)" : greenhouseReady ? inGreenhouse ? "Sair da estufa (E)" : "Entrar na estufa (E)" : houseReady ? indoors ? "Sair da casa (E)" : "Entrar na casa (E)" : swingReady ? "Usar balanço (E)" : mailboxReady ? "Abrir caixa de correio (E)" : "Interagir (E)"} onClick={act}><Hand className={handReady ? "fill-ui-sun text-ui-sun" : "fill-ui-purple/80 text-ui-purple"} style={{ width: "3.6cqw", height: "3.6cqw" }} /></RoundBtn>
         <RoundBtn className="bottom-[8%] right-[1.8%]" size={7.5} label="Pular (Espaço)" onClick={doJump}><ArrowBigUp className="fill-ui-purple text-ui-purple" style={{ width: "4.6cqw", height: "4.6cqw" }} /></RoundBtn>
 
         {toast && <div className="animate-pop absolute left-1/2 top-[14%] -translate-x-1/2 rounded-full border-[0.2cqw] border-ui-border bg-ui-panel px-[2cqw] py-[0.7cqw] font-extrabold text-ui-ink shadow-ui" style={{ fontSize: "1.3cqw" }}>{toast}</div>}
