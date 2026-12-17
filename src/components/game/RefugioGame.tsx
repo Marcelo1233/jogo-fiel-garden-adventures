@@ -8,6 +8,8 @@ import swingSheet from "@/assets/menina_balanco.png.asset.json";
 import { swingFrame, swingOffset } from "./swing";
 import sitSheet from "@/assets/menina_sentando.png.asset.json";
 import { benchFrame, benchPosition } from "./bench";
+import { DEFAULT_OUTFIT, PIECES, swatch, type Outfit } from "./outfit";
+import { useOutfitSheets } from "./useOutfitSheets";
 import flowerSheet from "@/assets/flores_crescimento.png.asset.json";
 import { FLOWERS, STAGES, daysLeft, growth, inFlowerBed, nearestFreePlot, nearestPlantedPlot, PLOTS, sizeFor, stageFor } from "./flowers";
 import girlSheet from "@/assets/menina_animacoes.png.asset.json";
@@ -30,7 +32,6 @@ const TOOLS: { id: Tool; icon: string; label: string }[] = [
 type Placed = { id: number; x: number; y: number; icon: string; size: number };
 type Panel = null | "inventario" | "personalizar" | "jardim" | "config" | "mais" | "correio" | "flores";
 type Planted = { plot: number; flower: number; at: number };
-const SWEATERS = [0, 60, 140, 200, 280];
 
 export default function RefugioGame() {
   const pos = useRef({ x: 49, y: 62 });
@@ -60,7 +61,8 @@ export default function RefugioGame() {
   const mailboxOpen = useRef(false);
   mailboxOpen.current = panel === "correio";
   const [magic, setMagic] = useState(false);
-  const [hue, setHue] = useState(0);
+  const [outfit, setOutfit] = useState<Outfit>(DEFAULT_OUTFIT);
+  const sheets = useOutfitSheets(outfit);
   const [inv, setInv] = useState({ flores: 8, mudas: 3, moveis: 2, agua: 10 });
   const [knob, setKnob] = useState({ x: 0, y: 0 });
   const idRef = useRef(1);
@@ -332,7 +334,7 @@ export default function RefugioGame() {
       return [{ key: `f${f.plot}`, y: spot.y, node: <AnimatedSprite url={flowerSheet.url} frame={f.flower * 4 + stage} rows={FLOWERS.length} label={`${FLOWERS[f.flower] ?? "Flor"}: ${STAGES[stage] ?? ""}${stage < 3 ? `, faltam ${daysLeft(g)} dias` : ""}`} x={spot.x} y={spot.y} width={size} height={size} /> }];
     }),
     { key: "cat", y: c.y, node: <AnimatedSprite url={catSheet.url} frame={catFrame(m.catMoving, m.elapsed, m.catRest, petElapsed)} rows={3} label={petElapsed !== null ? "Gatinho recebendo carinho" : m.catMoving ? "Gatinho andando" : "Gatinho descansando"} x={c.x} y={c.y} width={5.8} height={5.8} flip={m.catFlip} /> },
-    { key: "girl", y: swinging ? SWING.y : sitting ? BENCH_SEAT.y : p.y, node: sitting ? <AnimatedSprite key="sit" url={sitSheet.url} frame={benchFrame(sitElapsed)} rows={2} label="Personagem sentada no banco" x={seat.x} y={seat.y} width={9.5} height={9.5} hue={hue} /> : swinging ? <AnimatedSprite key="swing" url={swingSheet.url} frame={swingFrame(swingElapsed)} rows={2} label="Personagem no balanço" x={SWING.x + offset.x} y={SWING.y + 1 + offset.y} width={9.5} height={9.5} hue={hue} /> : <AnimatedSprite key="walk" url={girlSheet.url} frame={girlFrame(m.direction, walking, m.elapsed, turnElapsed, petElapsed)} rows={4} label={petElapsed !== null ? "Personagem fazendo carinho" : "Personagem"} x={petElapsed !== null ? c.x + (c.x < p.x ? 4 : -4) : p.x} y={petElapsed !== null ? c.y : p.y} width={9.5} height={9.5} flip={girlFlip} lift={jump ? 2.5 : 0} hue={hue} /> },
+    { key: "girl", y: swinging ? SWING.y : sitting ? BENCH_SEAT.y : p.y, node: sitting ? <AnimatedSprite key="sit" url={sheets.sit} frame={benchFrame(sitElapsed)} rows={2} label="Personagem sentada no banco" x={seat.x} y={seat.y} width={9.5} height={9.5} /> : swinging ? <AnimatedSprite key="swing" url={sheets.swing} frame={swingFrame(swingElapsed)} rows={2} label="Personagem no balanço" x={SWING.x + offset.x} y={SWING.y + 1 + offset.y} width={9.5} height={9.5} /> : <AnimatedSprite key="walk" url={sheets.walk} frame={girlFrame(m.direction, walking, m.elapsed, turnElapsed, petElapsed)} rows={4} label={petElapsed !== null ? "Personagem fazendo carinho" : "Personagem"} x={petElapsed !== null ? c.x + (c.x < p.x ? 4 : -4) : p.x} y={petElapsed !== null ? c.y : p.y} width={9.5} height={9.5} flip={girlFlip} lift={jump ? 2.5 : 0} /> },
   ].sort((a, b) => a.y - b.y);
 
   return (
@@ -354,7 +356,7 @@ export default function RefugioGame() {
         {/* perfil */}
         <div className="absolute left-[1.3%] top-[1.8%] flex items-center" style={{ height: "8.5cqw" }}>
           <div className="relative z-10 h-full overflow-hidden rounded-[1.3cqw] border-[0.25cqw] border-ui-border bg-ui-avatar" style={{ width: "8.5cqw" }}>
-            <img src={avatarImg.url} alt="Avatar" className="pixelated h-full w-full object-cover object-top" style={{ filter: `hue-rotate(${hue}deg)` }} />
+            <img src={sheets.avatar} alt="Avatar" className="pixelated h-full w-full object-cover object-top" />
           </div>
           <div className="-ml-[0.8cqw] flex h-[86%] flex-col justify-center rounded-r-[1.3cqw] bg-ui-panel pl-[1.8cqw] pr-[1.2cqw] shadow-ui" style={{ width: "16.5cqw" }}>
             <div className="flex items-center gap-[0.3cqw] font-extrabold text-ui-ink" style={{ fontSize: "1.45cqw" }}>Meu Refúgio <Heart className="text-ui-purple" style={{ width: "1.3cqw", height: "1.3cqw" }} /><Pencil className="text-ui-purple" style={{ width: "1.2cqw", height: "1.2cqw" }} /></div>
@@ -418,7 +420,7 @@ export default function RefugioGame() {
           <div className="absolute inset-0 flex items-center justify-center bg-ui-dark/40" onClick={() => setPanel(null)}>
             <div className="animate-pop relative rounded-[1.6cqw] border-[0.3cqw] border-ui-border bg-ui-panel p-[2cqw] text-ui-ink shadow-ui" style={{ width: "40cqw", fontSize: "1.3cqw" }} onClick={(e) => e.stopPropagation()}>
               <button aria-label="Fechar" onClick={() => setPanel(null)} className="absolute right-[1cqw] top-[1cqw] rounded-full bg-ui-slot p-[0.4cqw]"><X style={{ width: "1.6cqw", height: "1.6cqw" }} /></button>
-              <PanelBody panel={panel} flowers={planted.length} flower={flower} setFlower={setFlower} plant={() => { setTool("flor"); setPanel(null); say(`${FLOWERS[flower] ?? "Flor"} escolhida! Vá até a hortinha e use a mão para plantar 🌱`); }} inv={inv} hue={hue} setHue={setHue} placed={placed} level={level} setTool={(t) => { setPanel(null); pickTool(t); }} refill={() => { setInv((v) => ({ ...v, flores: v.flores + 5, mudas: v.mudas + 1 })); say("Encomenda recebida! 📦"); setPanel(null); }} />
+              <PanelBody panel={panel} flowers={planted.length} flower={flower} setFlower={setFlower} plant={() => { setTool("flor"); setPanel(null); say(`${FLOWERS[flower] ?? "Flor"} escolhida! Vá até a hortinha e use a mão para plantar 🌱`); }} inv={inv} outfit={outfit} setOutfit={setOutfit} girl={sheets.walk} placed={placed} level={level} setTool={(t) => { setPanel(null); pickTool(t); }} refill={() => { setInv((v) => ({ ...v, flores: v.flores + 5, mudas: v.mudas + 1 })); say("Encomenda recebida! 📦"); setPanel(null); }} />
             </div>
           </div>
         )}
@@ -442,7 +444,7 @@ function RoundBtn({ children, className, size, label, onClick }: { children: Rea
   );
 }
 
-function PanelBody({ panel, flowers, flower, setFlower, plant, inv, hue, setHue, placed, level, setTool, refill }: { panel: Exclude<Panel, null>; flowers: number; flower: number; setFlower: (f: number) => void; plant: () => void; inv: Record<string, number>; hue: number; setHue: (h: number) => void; placed: Placed[]; level: number; setTool: (t: Tool) => void; refill: () => void }) {
+function PanelBody({ panel, flowers, flower, setFlower, plant, inv, outfit, setOutfit, girl, placed, level, setTool, refill }: { panel: Exclude<Panel, null>; flowers: number; flower: number; setFlower: (f: number) => void; plant: () => void; inv: Record<string, number>; outfit: Outfit; setOutfit: (o: Outfit) => void; girl: string; placed: Placed[]; level: number; setTool: (t: Tool) => void; refill: () => void }) {
   if (panel === "correio") return <Mailbox />;
   const title = (t: string) => <h2 className="mb-[1cqw] font-black" style={{ fontSize: "2cqw" }}>{t}</h2>;
   if (panel === "flores") return <>{title("🌸 Escolha a flor para plantar")}
@@ -450,7 +452,15 @@ function PanelBody({ panel, flowers, flower, setFlower, plant, inv, hue, setHue,
     <p className="mt-[1cqw] text-ui-muted" style={{ fontSize: "1.1cqw" }}>Plante na hortinha em frente à estufa. Cada flor leva uns 10 dias do jogo para crescer toda. Você tem {inv["flores"] ?? 0} para plantar.</p>
     <button onClick={plant} className="mt-[1cqw] w-full rounded-full bg-ui-pink py-[0.6cqw] font-black text-ui-ink">🌱 Plantar {FLOWERS[flower] ?? ""}</button></>;
   if (panel === "inventario") return <>{title("🎒 Inventário")}<div className="grid grid-cols-4 gap-[0.6cqw]">{([["🌸", "Flores", inv["flores"]], ["🌳", "Mudas", inv["mudas"]], ["🪑", "Móveis", inv["moveis"]], ["💧", "Água", inv["agua"]]] as const).map(([i, n, q]) => <div key={n} className="flex flex-col items-center rounded-[0.8cqw] bg-ui-slot p-[0.6cqw]"><span style={{ fontSize: "2.6cqw" }}>{i}</span><span className="font-bold">{n}</span><span className="font-black text-ui-purple">x{q ?? 0}</span></div>)}</div><button onClick={refill} className="mt-[1.2cqw] w-full rounded-full bg-ui-pink py-[0.6cqw] font-black text-ui-ink">📦 Pedir mais suprimentos</button></>;
-  if (panel === "personalizar") return <>{title("👕 Personalizar")}<p className="mb-[0.8cqw]">Cor do suéter:</p><div className="flex gap-[0.8cqw]">{SWEATERS.map((h) => <button key={h} aria-label={`Cor ${h}`} onClick={() => setHue(h)} className={`rounded-full bg-ui-pink ${hue === h ? "ring-[0.3cqw] ring-ui-purple" : ""}`} style={{ width: "4cqw", height: "4cqw", filter: `hue-rotate(${h}deg)` }} />)}</div></>;
+  if (panel === "personalizar") return <>{title("👕 Personalizar")}
+    <div className="flex items-center gap-[1.5cqw]">
+      <span role="img" aria-label="Prévia da personagem" className="relative shrink-0 overflow-hidden rounded-[1cqw] bg-ui-slot" style={{ width: "11cqw", height: "11cqw" }}><img src={girl} alt="" draggable={false} className="pixelated absolute max-w-none" style={{ width: "400%", height: "400%", left: 0, top: "-100%" }} /></span>
+      <div className="flex min-w-0 flex-1 flex-col gap-[0.7cqw]">{PIECES.map((piece) => <div key={piece.id} role="radiogroup" aria-label={piece.label}>
+        <p className="mb-[0.3cqw] font-bold" style={{ fontSize: "1.1cqw" }}>{piece.label}: <span className="text-ui-muted">{piece.colors[outfit[piece.id]]?.[0]}</span></p>
+        <div className="flex flex-wrap gap-[0.5cqw]">{piece.colors.map(([name], i) => <button key={name} role="radio" aria-checked={outfit[piece.id] === i} aria-label={`${piece.label}: ${name}`} title={name} onClick={() => setOutfit({ ...outfit, [piece.id]: i })} className={`rounded-full border-[0.15cqw] border-ui-border transition-transform hover:scale-110 ${outfit[piece.id] === i ? "ring-[0.3cqw] ring-ui-purple" : ""}`} style={{ width: "2.4cqw", height: "2.4cqw", background: swatch(piece, i) }} />)}</div>
+      </div>)}</div>
+    </div>
+    <button onClick={() => setOutfit(DEFAULT_OUTFIT)} className="mt-[1.2cqw] w-full rounded-full bg-ui-slot py-[0.5cqw] font-black text-ui-ink">Voltar às roupas originais</button></>;
   if (panel === "jardim") return <>{title("🌿 Jardim")}<p>Flores na hortinha: <b>{flowers}</b></p><p>Enfeites no seu refúgio: <b>{placed.length}</b></p><p className="mt-[0.8cqw] text-ui-muted">Dica: escolha uma flor no botão 🌸 e plante na hortinha em frente à estufa.</p></>;
   if (panel === "mais") return <>{title("Mais ferramentas")}<div className="grid grid-cols-3 gap-[0.6cqw]">{TOOLS.slice(0, 5).map((t) => <button key={t.id} onClick={() => setTool(t.id)} className="rounded-[0.8cqw] bg-ui-slot p-[0.6cqw]"><span style={{ fontSize: "2.4cqw" }}>{t.icon}</span><div className="font-bold">{t.label}</div></button>)}</div></>;
   return <>{title("⚙️ Configurações")}<p>Nível atual: <b>{level}</b></p><p className="mt-[0.6cqw]"><b>Controles:</b> WASD / setas ou joystick para andar · E para interagir · Espaço para pular · 1–7 para ferramentas.</p></>;
