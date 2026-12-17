@@ -15,7 +15,6 @@ import catSheet from "@/assets/gato_animacoes.png.asset.json";
 import AnimatedSprite from "./AnimatedSprite";
 import Mailbox from "./Mailbox";
 import { canPet, catFrame, directionFor, followCat, girlFrame, PET_DURATION, TURN_DURATION, type Direction } from "./animation";
-import catImg from "@/assets/gato_sprite.png.asset.json";
 import avatarImg from "@/assets/avatar_menina.png.asset.json";
 import { BENCH_EXIT, BENCH_SEAT, GARDEN, HOUSE, HOUSE_ENTRY, nearBench, SPOTS, SWING, WALK_SPEED, nearHouse, nearHouseExit, GREENHOUSE, GREENHOUSE_ENTRY, nearGreenhouse, nearGreenhouseExit, isGreenhouseFree, nearMailbox, nearSwing, advanceClock, formatClock, inRect, isFree, isIndoorFree } from "./world";
 
