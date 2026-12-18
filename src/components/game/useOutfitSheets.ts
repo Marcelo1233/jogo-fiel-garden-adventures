@@ -41,7 +41,10 @@ export function useOutfitSheets(outfit: Outfit): OutfitSheets {
         const [art, mask] = data[k];
         const canvas = document.createElement('canvas');
         canvas.width = art.width; canvas.height = art.height;
-        canvas.getContext('2d')?.putImageData(new ImageData(recolor(new Uint8ClampedArray(art.data), mask.data, outfit), art.width, art.height), 0, 0);
+        const painted = new ImageData(art.width, art.height);
+        painted.data.set(art.data);
+        recolor(painted.data, mask.data, outfit);
+        canvas.getContext('2d')?.putImageData(painted, 0, 0);
         const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done));
         const url = blob ? URL.createObjectURL(blob) : SOURCES[k][0];
         if (blob) made.push(url);

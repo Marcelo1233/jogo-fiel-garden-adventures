@@ -12,12 +12,10 @@ import { DEFAULT_OUTFIT, PIECES, swatch, type Outfit } from "./outfit";
 import { useOutfitSheets } from "./useOutfitSheets";
 import flowerSheet from "@/assets/flores_crescimento.png.asset.json";
 import { FLOWERS, STAGES, daysLeft, growth, inFlowerBed, nearestFreePlot, nearestPlantedPlot, PLOTS, sizeFor, stageFor } from "./flowers";
-import girlSheet from "@/assets/menina_animacoes.png.asset.json";
 import catSheet from "@/assets/gato_animacoes.png.asset.json";
 import AnimatedSprite from "./AnimatedSprite";
 import Mailbox from "./Mailbox";
 import { canPet, catFrame, directionFor, followCat, girlFrame, PET_DURATION, TURN_DURATION, type Direction } from "./animation";
-import avatarImg from "@/assets/avatar_menina.png.asset.json";
 import { BENCH_EXIT, BENCH_SEAT, GARDEN, HOUSE, HOUSE_ENTRY, nearBench, SPOTS, SWING, WALK_SPEED, nearHouse, nearHouseExit, GREENHOUSE, GREENHOUSE_ENTRY, nearGreenhouse, nearGreenhouseExit, isGreenhouseFree, nearMailbox, nearSwing, advanceClock, formatClock, inRect, isFree, isIndoorFree } from "./world";
 
 type Tool = "regador" | "pa" | "arvore" | "flor" | "movel" | "mais";
