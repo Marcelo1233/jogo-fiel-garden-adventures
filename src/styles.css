@@ -77,6 +77,9 @@
   --color-ui-slot: var(--ui-slot);
   --color-ui-selected: var(--ui-selected);
   --color-ui-avatar: var(--ui-avatar);
+  --color-ui-lilac: var(--ui-lilac);
+  --color-ui-lilac-soft: var(--ui-lilac-soft);
+  --color-ui-lilac-edge: var(--ui-lilac-edge);
   --color-firefly: var(--firefly);
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);
@@ -136,6 +139,9 @@
   --ui-slot: oklch(0.93 0.015 300);
   --ui-selected: oklch(0.9 0.08 70);
   --ui-avatar: oklch(0.8 0.08 230);
+  --ui-lilac: oklch(0.78 0.11 300);
+  --ui-lilac-soft: oklch(0.95 0.035 305);
+  --ui-lilac-edge: oklch(0.56 0.15 295);
   --swing-rope: #68452f;
   --firefly: oklch(0.95 0.18 100);
   --dusk-from: oklch(0.55 0.15 300);

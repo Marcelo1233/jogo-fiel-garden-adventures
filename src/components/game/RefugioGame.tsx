@@ -15,6 +15,7 @@ import { FLOWERS, STAGES, daysLeft, growth, inFlowerBed, nearestFreePlot, neares
 import catSheet from "@/assets/gato_animacoes.png.asset.json";
 import AnimatedSprite from "./AnimatedSprite";
 import Mailbox from "./Mailbox";
+import StartScreen from "./StartScreen";
 import { canPet, catFrame, directionFor, followCat, girlFrame, PET_DURATION, TURN_DURATION, type Direction } from "./animation";
 import { BENCH_EXIT, BENCH_SEAT, GARDEN, HOUSE, HOUSE_ENTRY, nearBench, SPOTS, SWING, WALK_SPEED, nearHouse, nearHouseExit, GREENHOUSE, GREENHOUSE_ENTRY, nearGreenhouse, nearGreenhouseExit, isGreenhouseFree, nearMailbox, nearSwing, advanceClock, formatClock, inRect, isFree, isIndoorFree } from "./world";
 
@@ -31,7 +32,16 @@ type Placed = { id: number; x: number; y: number; icon: string; size: number };
 type Panel = null | "inventario" | "personalizar" | "jardim" | "config" | "mais" | "correio" | "flores";
 type Planted = { plot: number; flower: number; at: number };
 
+/** Holds what survives a new world: the character name. A new world remounts the game from scratch. */
 export default function RefugioGame() {
+  const [world, setWorld] = useState({ id: 0, name: "" });
+  return <Game key={world.id} name={world.name} startAtMenu={world.id === 0} onCreate={(name) => setWorld((w) => ({ id: w.id + 1, name }))} />;
+}
+
+function Game({ name, startAtMenu, onCreate }: { name: string; startAtMenu: boolean; onCreate: (name: string) => void }) {
+  const [menu, setMenu] = useState(startAtMenu);
+  const menuOpen = useRef(false);
+  menuOpen.current = menu;
   const pos = useRef({ x: 49, y: 62 });
   const cat = useRef({ x: 59, y: 62.5 });
   const scene = useRef<"garden" | "house" | "greenhouse">("garden");
@@ -132,6 +142,7 @@ export default function RefugioGame() {
     };
     raf = requestAnimationFrame(loop);
     const down = (e: KeyboardEvent) => {
+      if (menuOpen.current) return;
       const key = e.key.toLowerCase();
       if (key.startsWith("arrow") || key === " ") e.preventDefault();
       if (key === "e" || key === "enter") { if (!e.repeat) act(); }
@@ -149,7 +160,7 @@ export default function RefugioGame() {
   }, []);
 
   useEffect(() => {
-    const t = window.setInterval(() => { setClock((c) => advanceClock(c, 1)); setNow((n) => n + 1); }, 1000);
+    const t = window.setInterval(() => { if (menuOpen.current) return; setClock((c) => advanceClock(c, 1)); setNow((n) => n + 1); }, 1000);
     return () => window.clearInterval(t);
   }, []);
 
@@ -357,7 +368,7 @@ export default function RefugioGame() {
             <img src={sheets.avatar} alt="Avatar" className="pixelated h-full w-full object-cover object-top" />
           </div>
           <div className="-ml-[0.8cqw] flex h-[86%] flex-col justify-center rounded-r-[1.3cqw] bg-ui-panel pl-[1.8cqw] pr-[1.2cqw] shadow-ui" style={{ width: "16.5cqw" }}>
-            <div className="flex items-center gap-[0.3cqw] font-extrabold text-ui-ink" style={{ fontSize: "1.45cqw" }}>Meu Refúgio <Heart className="text-ui-purple" style={{ width: "1.3cqw", height: "1.3cqw" }} /><Pencil className="text-ui-purple" style={{ width: "1.2cqw", height: "1.2cqw" }} /></div>
+            <div className="flex items-center gap-[0.3cqw] font-extrabold text-ui-ink" style={{ fontSize: "1.45cqw" }}><span className="truncate">{name}</span> <Heart className="shrink-0 text-ui-purple" style={{ width: "1.3cqw", height: "1.3cqw" }} /><Pencil className="shrink-0 text-ui-purple" style={{ width: "1.2cqw", height: "1.2cqw" }} /></div>
             <div className="font-extrabold text-ui-ink" style={{ fontSize: "1.45cqw" }}>Nível {level}</div>
             <div className="mt-[0.4cqw] overflow-hidden rounded-full border-[0.12cqw] border-ui-border bg-ui-track" style={{ height: "1.1cqw" }}>
               <div className="h-full rounded-full bg-ui-pink transition-all" style={{ width: `${xp}%` }} />
@@ -412,13 +423,15 @@ export default function RefugioGame() {
         <RoundBtn className="bottom-[7%] right-[11.5%]" size={6.5} label={plantSpot !== null ? "Plantar flor (E)" : swinging ? "Descer do balanço (E)" : sitting ? "Levantar do banco (E)" : benchReady ? "Sentar no banco (E)" : greenhouseReady ? inGreenhouse ? "Sair da estufa (E)" : "Entrar na estufa (E)" : houseReady ? indoors ? "Sair da casa (E)" : "Entrar na casa (E)" : swingReady ? "Usar balanço (E)" : mailboxReady ? "Abrir caixa de correio (E)" : "Interagir (E)"} onClick={act}><Hand className={handReady ? "fill-ui-sun text-ui-sun" : "fill-ui-purple/80 text-ui-purple"} style={{ width: "3.6cqw", height: "3.6cqw" }} /></RoundBtn>
         <RoundBtn className="bottom-[8%] right-[1.8%]" size={7.5} label="Pular (Espaço)" onClick={doJump}><ArrowBigUp className="fill-ui-purple text-ui-purple" style={{ width: "4.6cqw", height: "4.6cqw" }} /></RoundBtn>
 
-        {toast && <div className="animate-pop absolute left-1/2 top-[14%] -translate-x-1/2 rounded-full border-[0.2cqw] border-ui-border bg-ui-panel px-[2cqw] py-[0.7cqw] font-extrabold text-ui-ink shadow-ui" style={{ fontSize: "1.3cqw" }}>{toast}</div>}
+        {menu && <StartScreen avatar={sheets.avatar} name={name} level={level} xp={xp} time={time} night={night} onSettings={() => setPanel("config")} onCreate={onCreate} onEnter={() => setMenu(false)} />}
+
+        {toast && !menu && <div className="animate-pop absolute left-1/2 top-[14%] -translate-x-1/2 rounded-full border-[0.2cqw] border-ui-border bg-ui-panel px-[2cqw] py-[0.7cqw] font-extrabold text-ui-ink shadow-ui" style={{ fontSize: "1.3cqw" }}>{toast}</div>}
 
         {panel && (
-          <div className="absolute inset-0 flex items-center justify-center bg-ui-dark/40" onClick={() => setPanel(null)}>
+          <div className="absolute inset-0 z-30 flex items-center justify-center bg-ui-dark/40" onClick={() => setPanel(null)}>
             <div className="animate-pop relative rounded-[1.6cqw] border-[0.3cqw] border-ui-border bg-ui-panel p-[2cqw] text-ui-ink shadow-ui" style={{ width: "40cqw", fontSize: "1.3cqw" }} onClick={(e) => e.stopPropagation()}>
               <button aria-label="Fechar" onClick={() => setPanel(null)} className="absolute right-[1cqw] top-[1cqw] rounded-full bg-ui-slot p-[0.4cqw]"><X style={{ width: "1.6cqw", height: "1.6cqw" }} /></button>
-              <PanelBody panel={panel} flowers={planted.length} flower={flower} setFlower={setFlower} plant={() => { setTool("flor"); setPanel(null); say(`${FLOWERS[flower] ?? "Flor"} escolhida! Vá até a hortinha e use a mão para plantar 🌱`); }} inv={inv} outfit={outfit} setOutfit={setOutfit} girl={sheets.walk} placed={placed} level={level} setTool={(t) => { setPanel(null); pickTool(t); }} refill={() => { setInv((v) => ({ ...v, flores: v.flores + 5, mudas: v.mudas + 1 })); say("Encomenda recebida! 📦"); setPanel(null); }} />
+              <PanelBody panel={panel} flowers={planted.length} flower={flower} setFlower={setFlower} plant={() => { setTool("flor"); setPanel(null); say(`${FLOWERS[flower] ?? "Flor"} escolhida! Vá até a hortinha e use a mão para plantar 🌱`); }} inv={inv} outfit={outfit} setOutfit={setOutfit} girl={sheets.walk} placed={placed} level={level} setTool={(t) => { setPanel(null); pickTool(t); }} refill={() => { setInv((v) => ({ ...v, flores: v.flores + 5, mudas: v.mudas + 1 })); say("Encomenda recebida! 📦"); setPanel(null); }} toMenu={menu ? null : () => { keys.current.clear(); endJoy(); setPanel(null); setMenu(true); }} />
             </div>
           </div>
         )}
@@ -442,7 +455,7 @@ function RoundBtn({ children, className, size, label, onClick }: { children: Rea
   );
 }
 
-function PanelBody({ panel, flowers, flower, setFlower, plant, inv, outfit, setOutfit, girl, placed, level, setTool, refill }: { panel: Exclude<Panel, null>; flowers: number; flower: number; setFlower: (f: number) => void; plant: () => void; inv: Record<string, number>; outfit: Outfit; setOutfit: (o: Outfit) => void; girl: string; placed: Placed[]; level: number; setTool: (t: Tool) => void; refill: () => void }) {
+function PanelBody({ panel, flowers, flower, setFlower, plant, inv, outfit, setOutfit, girl, placed, level, setTool, refill, toMenu }: { panel: Exclude<Panel, null>; flowers: number; flower: number; setFlower: (f: number) => void; plant: () => void; inv: Record<string, number>; outfit: Outfit; setOutfit: (o: Outfit) => void; girl: string; placed: Placed[]; level: number; setTool: (t: Tool) => void; refill: () => void; toMenu: (() => void) | null }) {
   if (panel === "correio") return <Mailbox />;
   const title = (t: string) => <h2 className="mb-[1cqw] font-black" style={{ fontSize: "2cqw" }}>{t}</h2>;
   if (panel === "flores") return <>{title("🌸 Escolha a flor para plantar")}
@@ -461,5 +474,5 @@ function PanelBody({ panel, flowers, flower, setFlower, plant, inv, outfit, setO
     <button onClick={() => setOutfit(DEFAULT_OUTFIT)} className="mt-[1.2cqw] w-full rounded-full bg-ui-slot py-[0.5cqw] font-black text-ui-ink">Voltar às roupas originais</button></>;
   if (panel === "jardim") return <>{title("🌿 Jardim")}<p>Flores na hortinha: <b>{flowers}</b></p><p>Enfeites no seu refúgio: <b>{placed.length}</b></p><p className="mt-[0.8cqw] text-ui-muted">Dica: escolha uma flor no botão 🌸 e plante na hortinha em frente à estufa.</p></>;
   if (panel === "mais") return <>{title("Mais ferramentas")}<div className="grid grid-cols-3 gap-[0.6cqw]">{TOOLS.slice(0, 5).map((t) => <button key={t.id} onClick={() => setTool(t.id)} className="rounded-[0.8cqw] bg-ui-slot p-[0.6cqw]"><span style={{ fontSize: "2.4cqw" }}>{t.icon}</span><div className="font-bold">{t.label}</div></button>)}</div></>;
-  return <>{title("⚙️ Configurações")}<p>Nível atual: <b>{level}</b></p><p className="mt-[0.6cqw]"><b>Controles:</b> WASD / setas ou joystick para andar · E para interagir · Espaço para pular · 1–7 para ferramentas.</p></>;
+  return <>{title("⚙️ Configurações")}<p>Nível atual: <b>{level}</b></p><p className="mt-[0.6cqw]"><b>Controles:</b> WASD / setas ou joystick para andar · E para interagir · Espaço para pular · 1–6 para ferramentas.</p>{toMenu && <button onClick={toMenu} className="mt-[1.2cqw] rounded-[0.9cqw] border-[0.2cqw] border-ui-border bg-ui-slot px-[1.6cqw] py-[0.6cqw] font-extrabold text-ui-ink">🏠 Tela inicial</button>}</>;
 }
