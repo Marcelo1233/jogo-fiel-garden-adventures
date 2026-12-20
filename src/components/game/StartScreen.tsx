@@ -38,7 +38,7 @@ export default function StartScreen({ avatar, name, level, xp, time, night, onSe
         </div>
         <div className="-ml-[1cqw] flex h-[84%] flex-col justify-center rounded-r-[1.6cqw] border-[0.25cqw] border-ui-cream bg-ui-lilac-soft pl-[2.1cqw] pr-[1.3cqw]" style={{ width: "17cqw", ...edge }}>
           <div className="flex items-center gap-[0.5cqw] font-black" style={{ fontSize: "1.7cqw", lineHeight: 1.1 }}>
-            <span className="truncate" data-testid="menu-name">{name || "Sua personagem"}</span>
+            <span className="truncate" data-testid="menu-name">{name || "Sem nome"}</span>
             <Heart className="shrink-0 fill-ui-purple text-ui-purple" style={{ width: "1.5cqw", height: "1.5cqw" }} />
           </div>
           <div className="font-extrabold" style={{ fontSize: "1.45cqw" }}>Nível {level}</div>
